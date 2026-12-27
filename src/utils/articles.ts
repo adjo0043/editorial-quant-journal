@@ -1,100 +1,70 @@
 import { getCollection, type CollectionEntry } from "astro:content";
-import { calculateReadingTime, type ReadingTimeResult } from "./readingTime";
+import themes from "../themes.json";
+import { calculateReadingTime } from "./readingTime";
 
 export type ArticleEntry = CollectionEntry<"articles">;
 
-export interface PublishedArticle {
-  entry: ArticleEntry;
-  slug: string;
-  readingTime: ReadingTimeResult;
-}
-
 /**
- * Returns only published articles sorted reverse-chronologically by date.
+ * Published articles, most recent activity first.
+ * Drafts are included in `npm run dev` only, so they can be previewed.
  */
-export async function getPublishedArticles(): Promise<PublishedArticle[]> {
-  const allArticles = await getCollection("articles");
+export async function getArticles() {
+  const entries = await getCollection(
+    "articles",
+    ({ data }) => data.status === "published" || import.meta.env.DEV,
+  );
 
-  return allArticles
-    .filter((entry) => entry.data.status === "published")
-    .sort((a, b) => {
-      const timeDiff = b.data.date.getTime() - a.data.date.getTime();
-      if (timeDiff !== 0) {
-        return timeDiff;
-      }
-      return a.slug.localeCompare(b.slug);
-    })
+  return entries
     .map((entry) => ({
       entry,
-      slug: entry.slug,
-      readingTime: calculateReadingTime(entry.body),
-    }));
+      theme: themeLabel(entry.data.theme),
+      lastDate: entry.data.updatedDate ?? entry.data.date,
+      readingTime: calculateReadingTime(entry.body ?? ""),
+    }))
+    .sort(
+      (a, b) => b.lastDate.getTime() - a.lastDate.getTime() || a.entry.id.localeCompare(b.entry.id),
+    );
 }
 
-/**
- * Collects unique tags across the given articles in alphabetical order.
- */
-export function getAllTags(articles: PublishedArticle[]): string[] {
-  const tagSet = new Set<string>();
-  for (const article of articles) {
-    for (const tag of article.entry.data.tags) {
-      const normalized = tag.trim();
-      if (normalized.length > 0) {
-        tagSet.add(normalized);
-      }
-    }
-  }
-  return Array.from(tagSet).sort((a, b) => a.localeCompare(b));
+export type Article = Awaited<ReturnType<typeof getArticles>>[number];
+
+export function themeLabel(id: string): string {
+  return themes.find((theme) => theme.id === id)?.label ?? id;
 }
 
-/**
- * Formats a Date in UTC as YYYY-MM-DD for tabular technical metadata.
- */
+/** Themes that have at least one article, in the order of src/themes.json. */
+export function countThemes(articles: Article[]) {
+  return themes
+    .map((theme) => ({
+      ...theme,
+      count: articles.filter(({ entry }) => entry.data.theme === theme.id).length,
+    }))
+    .filter((theme) => theme.count > 0);
+}
+
+export function getAllTags(articles: Article[]): string[] {
+  return [...new Set(articles.flatMap(({ entry }) => entry.data.tags))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
+/** YYYY-MM-DD in UTC, for `datetime` attributes. */
 export function formatIsoDate(date: Date): string {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return date.toISOString().slice(0, 10);
 }
 
-/**
- * Formats a Date in UTC as a concise human-readable monograph date (e.g. "14 Mar 2026").
- */
+/** For example "14 Mar 2026". */
 export function formatEditorialDate(date: Date): string {
   return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
 }
 
-/**
- * Prefixes local root-relative paths with Astro's configured BASE_URL.
- * Leaves external URLs, protocol-relative URLs, mailto, and hash links untouched.
- */
+/** Adds the site's base path to a root-relative path. */
 export function withBase(path: string): string {
-  if (
-    !path ||
-    path.startsWith("http://") ||
-    path.startsWith("https://") ||
-    path.startsWith("mailto:") ||
-    path.startsWith("#")
-  ) {
-    return path;
-  }
-
-  const base = import.meta.env.BASE_URL || "/";
-  const cleanBase = base.endsWith("/") ? base.slice(0, -1) : base;
-  const cleanPath = path.startsWith("/") ? path : `/${path}`;
-
-  if (cleanBase === "" || cleanBase === "/") {
-    return cleanPath;
-  }
-
-  if (cleanPath === "/") {
-    return `${cleanBase}/`;
-  }
-
-  return `${cleanBase}${cleanPath}`;
+  if (!path.startsWith("/")) return path;
+  return import.meta.env.BASE_URL.replace(/\/$/, "") + path;
 }

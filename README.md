@@ -1,99 +1,92 @@
-# Editorial Quantitative Journal
+# Alex Djousse: quantitative work
 
-A static technical portfolio and quantitative project journal built with Astro 4, TypeScript, MDX, and build-time KaTeX math rendering. All typography, stylesheets, syntax themes, and figures are served locally with zero external CDN dependencies.
+Personal site for projects and articles in actuarial science, quantitative finance and numerical methods. It is a static site built with Astro, MDX and KaTeX. Nothing is loaded from another domain.
 
-## Architecture Overview
+## Run it
 
-- **Static Site (`src/`)**: Astro content collections (`src/content/articles/*.mdx`) validated against a strict Zod schema in `src/content/config.ts`. Only articles with `status: "published"` appear on the index, article routes, and `/rss.xml`.
-- **Strict Build-Time Math (`astro.config.mjs`)**: `remark-math` and `rehype-katex` run with `strict: "error"` and `throwOnError: true`. Invalid LaTeX fails `npm run build` immediately.
-- **Ingestion Pipeline (`scripts/ingest.py`)**: Python 3 standard-library CLI (zero third-party runtime dependencies) that converts Jupyter notebooks (`.ipynb`) and LaTeX reports (`.tex`) from `raw_sources/` into schema-compliant MDX drafts or published articles, extracting plots into `public/figures/<slug>/`.
-
-## Local Development
-
-Requires Node.js 22+ and Python 3.10+.
+Requires Node.js 22.23.4 or later. Python 3.10 or later is only needed to import notebooks and LaTeX reports.
 
 ```bash
-# Install Node dependencies
 npm install
-
-# Start the local Astro dev server
-npm run dev
-
-# Run TypeScript/Astro checks and build the static bundle into dist/
-npm run build
-
-# Preview the production static build locally
-npm run preview
+npm run dev       # local site, drafts included
+npm run build     # type check, security checks, static site in dist/
+npm run preview   # serves dist/
+npm test          # Python and Node tests
 ```
 
-## Ingesting Notebooks and LaTeX Reports
+## Add an article
 
-Source notebooks and reports live in `raw_sources/`. Run `scripts/ingest.py` to convert them into Astro MDX articles under `src/content/articles/<slug>.mdx` and copy or extract figures into `public/figures/<slug>/`.
-
-By default, ingested articles are written with `status: "draft"` so they can be reviewed before publication. Pass `--publish` to mark an article `status: "published"` immediately.
-
-### CLI Usage
+### From scratch
 
 ```bash
-python3 scripts/ingest.py <input_path> --slug <slug> \
-  [--title "..."] \
-  [--subtitle "..."] \
-  [--tags "tag1,tag2"] \
-  [--summary "..."] \
-  [--date "YYYY-MM-DD"] \
-  [--repo-url "https://..."] \
-  [--pdf-url "https://..."] \
-  [--publish] \
-  [--project-root <dir>] \
-  [--no-pandoc]
+npm run new
 ```
 
-### Examples Using Provided Fixtures
+The command asks for a title, a theme, tags and a summary, then creates `src/content/articles/<slug>.mdx`. Everything can also be given at once:
 
 ```bash
-# Ingest the sample Jupyter notebook (strips %matplotlib inline boilerplate and extracts embedded SVG output)
-python3 scripts/ingest.py raw_sources/sample_notebook.ipynb \
-  --slug variance-reduction-gbm \
-  --tags "monte-carlo,variance-reduction,python" \
-  --publish
-
-# Ingest the sample LaTeX technical report (converts align* math, tabular tables, and copies convergence_plot.svg)
-python3 scripts/ingest.py raw_sources/sample_report.tex \
-  --slug gbm-strong-convergence \
-  --tags "stochastic-calculus,numerical-methods,latex" \
-  --publish
+npm run new -- --title "My title" --theme finance --tags "Python, Monte Carlo"
 ```
 
-When `pandoc` is installed on `PATH`, `.tex` ingestion uses pandoc with strict KaTeX/MDX post-processing; pass `--no-pandoc` to force the pure-Python LaTeX parser.
-
-## Running Ingestion Tests
-
-The test suite in `tests/test_ingest.py` runs under both `pytest` and Python's built-in `unittest` runner without mutating workspace content directories:
+### From a notebook or a LaTeX report
 
 ```bash
-python -m pytest tests/test_ingest.py
-python -m unittest tests/test_ingest.py
+npm run import -- path/to/notebook.ipynb --theme numerical
+npm run import -- path/to/report.tex --theme actuarial --slug my-report
 ```
 
-## Customizing Site Metadata and Author Profile
+Formulas, tables, code and figures are converted, and figures are copied to `public/figures/<slug>/`. Images used by a LaTeX report must sit in the report's folder. An existing article is only replaced with `--force`. Run with `--help` for all options.
 
-Edit `src/config.ts` (`SITE_CONFIG`) to update:
+### Publish it
 
-- Journal title, description, and canonical `siteUrl`
-- Author name, role, affiliation, location, 3-line index bio (`bioLines`), about-page paragraphs (`aboutParagraphs`), research focus list, and profile links (GitHub, LinkedIn, email)
-- Top-level navigation links (`nav`)
+New articles are drafts. They show in `npm run dev` with a "Draft" label. The public site contains neither the draft nor its figures in `public/figures/<slug>/`, but both are visible in the repository if it is public. After reading one through, set:
 
-Article frontmatter fields are enforced by `src/content/config.ts`:
+```yaml
+status: "published"
+```
 
-- Required: `title`, `subtitle`, `date`, `tags`, `summary`, `status` (`"draft"` or `"published"`)
-- Optional: `updatedDate`, `repoUrl`, `pdfUrl`
+### Fields
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `title`, `summary`, `date` | yes | |
+| `theme` | yes | an id from `src/themes.json` |
+| `tags` | no | free list |
+| `status` | no | `draft` (default) or `published` |
+| `kind` | no | `article` (default) or `project` |
+| `subtitle`, `updatedDate`, `coauthors` | no | |
+| `repoUrl`, `pdfUrl` | no | full `http(s)` address |
+
+A misspelled field or an unknown theme stops the build with a message that names it.
+
+### Figures
+
+```mdx
+<Figure src="/figures/my-article/plot.svg" caption="What the figure shows." />
+```
+
+No import is needed. Figures are numbered automatically.
+
+## Themes
+
+Themes are listed in `src/themes.json`. Add a line there and the theme is available everywhere. The home page shows a theme once it has a published article. A filtered view has its own address, such as `/?theme=finance`.
+
+## Profile
+
+Name, introduction, About page and links are in `src/config.ts`.
+
+## Security
+
+- **Policy.** `security/csp.mjs` defines a Content-Security-Policy that only allows files from this site. Inline scripts are blocked. It ships in every page, and as a header on Render. The build fails if the two differ.
+- **Articles.** MDX can run code during the build. `security/content.mjs` refuses imports, expressions, raw HTML, event handlers, unsafe links and remote images.
+- **Figures.** The build refuses SVG files with active content, and any file in `public/` that is not an image, a PDF or a text file.
+- **Dependencies.** CI runs `npm audit` before each deployment, and Dependabot proposes updates every week. `overrides` in `package.json` forces patched versions of three indirect dependencies.
+
+GitHub Pages cannot send custom headers, so protection against framing by other sites only applies on Render.
 
 ## Deployment
 
-### Render Static Site
+- **GitHub Pages:** `.github/workflows/deploy.yml` tests, builds and deploys each push to `main`. Select **GitHub Actions** as the source in the repository settings.
+- **Render:** `render.yaml` defines the static site and its headers.
 
-`render.yaml` defines a Render static site blueprint that builds with `npm ci && npm run build`, publishes `./dist`, and attaches security and caching headers. Connect the repository in the Render dashboard and select Blueprint deployment.
-
-### GitHub Pages
-
-`.github/workflows/deploy.yml` builds and publishes the site on pushes to `main` (or manual `workflow_dispatch`) using Node 22, `actions/upload-pages-artifact`, and `actions/deploy-pages`. The workflow automatically sets `SITE_URL` and `BASE_PATH` from GitHub Pages outputs, which `astro.config.mjs` reads at build time. Enable GitHub Pages with source **GitHub Actions** in repository settings.
+The public address comes from the host. For another host, set `SITE_URL`, and `BASE_PATH` if the site is not at the root.

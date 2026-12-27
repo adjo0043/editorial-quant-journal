@@ -1,22 +1,22 @@
 import rss from "@astrojs/rss";
 import type { APIContext } from "astro";
 import { SITE_CONFIG } from "../config";
-import { getPublishedArticles, withBase } from "../utils/articles";
+import { getArticles, withBase } from "../utils/articles";
 
 export async function GET(context: APIContext) {
-  const articles = await getPublishedArticles();
+  const articles = await getArticles();
 
   return rss({
     title: SITE_CONFIG.title,
     description: SITE_CONFIG.description,
-    site: context.site ?? SITE_CONFIG.siteUrl,
-    items: articles.map(({ entry, slug }) => ({
+    site: new URL(withBase("/"), context.site),
+    items: articles.map(({ entry, theme, lastDate }) => ({
       title: entry.data.title,
-      pubDate: entry.data.date,
+      pubDate: lastDate,
       description: entry.data.summary,
-      link: withBase(`/articles/${slug}/`),
-      categories: entry.data.tags,
+      link: withBase(`/articles/${entry.id}/`),
+      categories: [theme, ...entry.data.tags],
     })),
-    customData: "<language>en-us</language>",
+    customData: "<language>en</language>",
   });
 }

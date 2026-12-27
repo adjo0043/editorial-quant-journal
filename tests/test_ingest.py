@@ -85,11 +85,16 @@ def parse_frontmatter(mdx_text: str) -> tuple[dict[str, Any], str]:
 
 
 def assert_strict_frontmatter(testcase: unittest.TestCase, fm: dict[str, Any]) -> None:
-    """Validate that frontmatter strictly satisfies src/content/config.ts Zod schema."""
-    for required_str in ("title", "subtitle", "summary"):
+    """Validate that frontmatter strictly satisfies the schema in src/content.config.ts."""
+    for required_str in ("title", "summary"):
         testcase.assertIn(required_str, fm)
         testcase.assertIsInstance(fm[required_str], str)
         testcase.assertGreater(len(fm[required_str].strip()), 0)
+    # Optional: only written when the source has one, and never empty.
+    if "subtitle" in fm:
+        testcase.assertGreater(len(fm["subtitle"].strip()), 0)
+    # Summaries are shown as plain text.
+    testcase.assertNotRegex(fm["summary"], r"[$\\]")
 
     testcase.assertIn("date", fm)
     testcase.assertRegex(str(fm["date"]), r"^\d{4}-\d{2}-\d{2}$")
@@ -614,6 +619,8 @@ class TestCLISubprocessAndEdgeCases(unittest.TestCase):
                 str(nb_path),
                 "--slug",
                 "cli-draft-note",
+                "--theme",
+                "numerical",
                 "--title",
                 'Quoted: "Title" with #hash',
                 "--subtitle",
@@ -642,6 +649,7 @@ class TestCLISubprocessAndEdgeCases(unittest.TestCase):
             fm_draft, _ = parse_frontmatter(draft_mdx)
             assert_strict_frontmatter(self, fm_draft)
             self.assertEqual(fm_draft["status"], "draft")
+            self.assertEqual(fm_draft["theme"], "numerical")
             self.assertEqual(fm_draft["title"], 'Quoted: "Title" with #hash')
             self.assertEqual(fm_draft["tags"], ["SDE", "Calibration", "Monte Carlo"])
             self.assertEqual(fm_draft["repoUrl"], "https://github.com/example/quant-repo")
@@ -675,6 +683,8 @@ class TestCLISubprocessAndEdgeCases(unittest.TestCase):
                     sys.executable,
                     str(INGEST_SCRIPT),
                     str(tex_path),
+                    "--theme",
+                    "numerical",
                     "--slug",
                     "quick-tex",
                     "--no-pandoc",
@@ -721,6 +731,74 @@ class TestCLISubprocessAndEdgeCases(unittest.TestCase):
             )
             with self.assertRaises(FileNotFoundError):
                 ingest.ingest_file(bad_tex, slug="missing-img", project_root=root, no_pandoc=True)
+
+    def test_slug_from_filename(self) -> None:
+        self.assertEqual(ingest.slug_from_filename(Path("Été & Modèles v2.ipynb")), "ete-modeles-v2")
+
+    def test_unknown_theme_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nb_path = root / "ok.ipynb"
+            nb_path.write_text(json.dumps({"nbformat": 4, "cells": []}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unknown theme"):
+                ingest.ingest_file(nb_path, slug="ok", project_root=root, theme="astrology")
+
+    def test_existing_article_is_kept_unless_forced(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nb_path = root / "ok.ipynb"
+            nb_path.write_text(json.dumps({"nbformat": 4, "cells": []}), encoding="utf-8")
+            first = ingest.ingest_file(nb_path, slug="ok", project_root=root)
+            first.mdx_path.write_text("edited by hand", encoding="utf-8")
+
+            with self.assertRaises(FileExistsError):
+                ingest.ingest_file(nb_path, slug="ok", project_root=root)
+            self.assertEqual(first.mdx_path.read_text(encoding="utf-8"), "edited by hand")
+
+            ingest.ingest_file(nb_path, slug="ok", project_root=root, force=True)
+            self.assertNotEqual(first.mdx_path.read_text(encoding="utf-8"), "edited by hand")
+
+    def test_tex_cannot_publish_files_outside_its_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "secret.txt").write_text("private", encoding="utf-8")
+            (root / "private.png").write_bytes(TINY_PNG_BYTES)
+            report_dir = root / "report"
+            report_dir.mkdir()
+            (report_dir / "notes.txt").write_text("private", encoding="utf-8")
+            tex_path = report_dir / "report.tex"
+
+            for target in (
+                "../secret.txt",
+                "../private.png",
+                "notes.txt",
+                (root / "private.png").as_posix(),
+            ):
+                with self.subTest(target=target):
+                    tex_path.write_text(
+                        r"\documentclass{article}\graphicspath{{../}}\begin{document}\includegraphics{"
+                        + target
+                        + r"}\end{document}",
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(FileNotFoundError):
+                        ingest.ingest_file(tex_path, slug="report", project_root=root, no_pandoc=True)
+            self.assertEqual(list((root / "public").rglob("*.*")), [])
+
+    def test_tex_input_does_not_read_other_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            secret = root / "secret.tex"
+            secret.write_text("TOPSECRET", encoding="utf-8")
+            tex_path = root / "report.tex"
+            tex_path.write_text(
+                r"\documentclass{article}\begin{document}\section{One}Hello. \input{"
+                + secret.as_posix()
+                + r"}\end{document}",
+                encoding="utf-8",
+            )
+            result = ingest.ingest_file(tex_path, slug="report", project_root=root)
+            self.assertNotIn("TOPSECRET", result.mdx_content)
 
 
 if __name__ == "__main__":

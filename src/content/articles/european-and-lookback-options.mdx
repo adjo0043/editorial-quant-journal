@@ -1,0 +1,63 @@
+---
+title: "European and lookback options: where does the error come from?"
+subtitle: "Closed formulas against Monte Carlo under Black–Scholes"
+summary: "For a European put, the Monte Carlo error is sampling noise and more paths remove it. For a lookback put, it is a bias that only a finer time grid reduces."
+theme: "finance"
+tags: ["Python", "Monte Carlo", "Black–Scholes"]
+kind: "project"
+date: 2026-04-24
+updatedDate: 2026-09-22
+coauthors: ["Ekoué Kougnah"]
+repoUrl: "https://github.com/adjo0043/Options-Europeennes-vs-Lookback---Simulations-Monte-Carlo"
+status: "published"
+---
+
+Two put options are priced by closed formula and by simulation. Comparing the two shows what kind of error the simulation makes. The project was coursework for the financial models course ACTU-F4002 at ULB.
+
+## Setup
+
+The underlying follows a geometric Brownian motion with $S_0 = 110$, $r = 4\%$, $\sigma = 15\%$ and $T = 0.5$. The European put has strike $K = 110$ and pays $(K - S_T)_+$. The floating-strike lookback put pays the fall from the highest price reached:
+
+$$
+\max_{0 \le s \le T} S(s) - S(T).
+$$
+
+Paths are generated with the exact solution, not with an Euler scheme:
+
+$$
+S_i = S_{i-1}\exp\left(\left(r - \tfrac{1}{2}\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,\varepsilon_i\right), \qquad \varepsilon_i \sim \mathcal{N}(0,1).
+$$
+
+The simulated prices are exact on the grid. If the result still depends on the time step, the cause must be the payoff.
+
+## European put: noise
+
+The closed formula gives 3.6084. With 50,000 paths, the simulation gives 3.6124, and the exact price lies inside the 95% interval.
+
+| Paths | Price | Relative error | Standard error |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 3.5892 | 0.53% | 0.023 |
+| 10,000 | 3.6058 | 0.07% | 0.008 |
+| 100,000 | 3.6093 | 0.02% | 0.003 |
+| 500,000 | 3.6087 | 0.01% | 0.001 |
+
+Weekly and daily steps give the same result up to noise. Only the number of paths matters.
+
+## Lookback put: bias
+
+The closed formula gives 8.4928. Here the number of paths is fixed at 100,000 and only the number of time steps changes.
+
+| Steps | Price | Relative error | Standard error |
+| ---: | ---: | ---: | ---: |
+| 12 | 6.6318 | 21.91% | 0.019 |
+| 52 | 7.5237 | 11.41% | 0.020 |
+| 180 | 7.9731 | 6.12% | 0.020 |
+| 720 | 8.2368 | 3.01% | 0.020 |
+
+The error is many times larger than the standard error, and adding paths does not reduce it. Dividing the time step by 60 divides the error by about 7, which is close to $\sqrt{60}$. This matches a bias of order $\sqrt{\Delta t}$.
+
+The reason is simple. A price can peak between two grid points, and the simulation never sees that peak. The simulated maximum is too low, and so is the price. The confidence interval measures the noise only, so it does not reveal the bias.
+
+## What the protection costs
+
+The lookback put costs about 2.35 times the European put. The European put protects below a level fixed in advance. The lookback put protects from the best level actually reached, and the premium pays for that difference.

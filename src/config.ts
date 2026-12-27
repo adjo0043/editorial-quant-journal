@@ -1,63 +1,41 @@
-export interface NavItem {
-  label: string;
-  href: string;
-}
-
-export interface SiteConfig {
-  title: string;
-  description: string;
-  siteUrl: string;
-  author: {
-    name: string;
-    role: string;
-    affiliation: string;
-    location: string;
-    bioLines: [string, string, string];
-    aboutParagraphs: string[];
-    researchFocus: string[];
-    links: {
-      github: string;
-      linkedin: string;
-      email: string;
-    };
-  };
-  nav: NavItem[];
-}
-
-export const SITE_CONFIG: SiteConfig = {
-  title: "Notes on Stochastic Numerics",
+export const SITE_CONFIG = {
+  title: "Alex Djousse",
   description:
-    "A technical portfolio and quantitative project journal covering stochastic differential equations, numerical optimization, and statistical computing.",
-  siteUrl: "https://quant-journal.example.com",
+    "Work by Alex Djousse in actuarial science, option pricing and numerical methods, with the code behind it.",
+  tagline: "Mortality, option pricing and numerical methods.",
   author: {
-    name: "Elena Vance",
-    role: "Quantitative Researcher & Scientific Software Engineer",
-    affiliation: "Independent Research Practice",
-    location: "Zurich, Switzerland",
-    bioLines: [
-      "Quantitative researcher working on stochastic numerical methods, variance reduction, and high-performance scientific computing.",
-      "This journal archives technical notes, empirical benchmarks, and reproducible derivations exported from Jupyter notebooks and LaTeX reports.",
-      "All mathematical expressions are typeset at build time with strict validation and zero client-side rendering overhead.",
+    name: "Alex Djousse",
+    role: "M.Sc. student in Actuarial Science",
+    affiliation: "Université libre de Bruxelles (ULB)",
+    intro:
+      "I build quantitative models in R, Python and C++, from raw data to a price or a risk measure. Each entry below summarises one project and links to its code.",
+    about:
+      "I work on mortality, option pricing and numerical methods, mostly in R, Python and C++. My interests are risk modelling, applied statistics and decisions based on data.",
+    education: [
+      { degree: "M.Sc. in Actuarial Science", school: "Université libre de Bruxelles (ULB)", note: "In progress" },
+      { degree: "B.Sc. in Mathematics", school: "University of Namur", note: "Completed" },
     ],
-    aboutParagraphs: [
-      "I study discretization error, Monte Carlo variance reduction, and convex optimization algorithms for stochastic dynamical systems. Most entries in this journal begin as working LaTeX derivations or Jupyter experiments before being edited into self-contained technical monographs.",
-      "My engineering work focuses on deterministic numerical pipelines in C++ and Python, emphasizing reproducible benchmarks, strict error tolerances, and transparent statistical reporting over informal claims.",
+    focus: [
+      "Mortality: life tables, Lee–Carter models and annuity pricing",
+      "Option pricing: closed formulas, binomial trees and Monte Carlo",
+      "Numerical methods: linear solvers, differential equations and optimisation",
+      "Bayesian calibration of epidemic models",
     ],
-    researchFocus: [
-      "Strong and weak convergence of stochastic differential equation integrators",
-      "Multilevel Monte Carlo and control variate variance-reduction schemes",
-      "First-order stochastic approximation and adaptive step-size schedules",
-      "Reproducible numerical workflows bridging C++, Python, and static publishing",
+    inProgress:
+      "Motor third-party liability pricing in Python. Claim frequency and severity models are combined into a pure premium. This is a pair project, private for now.",
+    tools: [
+      { label: "Statistics", items: "R, Python (NumPy, SciPy, pandas)" },
+      { label: "Fast numerical code", items: "C++17 (CMake, Eigen, OpenMP, GoogleTest)" },
+      { label: "Numerical methods", items: "MATLAB, Julia" },
+      { label: "Writing and versioning", items: "LaTeX, Git" },
     ],
-    links: {
-      github: "https://github.com/elena-vance-quant",
-      linkedin: "https://www.linkedin.com/in/elena-vance-quant",
-      email: "mailto:elena.vance@quant-journal.example.com",
-    },
+    github: "https://github.com/adjo0043",
+    linkedin: "https://www.linkedin.com/in/alex-djousse-ba6653232",
+    email: "alextedongmene@gmail.com",
   },
   nav: [
-    { label: "Journal", href: "/" },
+    { label: "Work", href: "/" },
     { label: "About", href: "/about" },
-    { label: "RSS", href: "/rss.xml" },
+    { label: "RSS", href: "/rss" },
   ],
 };

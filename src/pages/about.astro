@@ -1,64 +1,78 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import EmailLink from "../components/EmailLink.astro";
+import ExternalLink from "../components/ExternalLink.astro";
 import { SITE_CONFIG } from "../config";
-import { withBase } from "../utils/articles";
 
 const { author } = SITE_CONFIG;
-const displayEmail = author.links.email.replace(/^mailto:/i, "");
+const withoutProtocol = (url: string) => url.replace(/^https:\/\/(www\.)?/, "");
 ---
 
-<BaseLayout title="About" description={`About ${author.name} — ${author.role}.`}>
+<BaseLayout title="About" description={`About ${author.name}, ${author.role} at ${author.affiliation}.`}>
   <header class="about-header">
-    <h1 class="about-title">{author.name}</h1>
-    <p class="about-subtitle">
-      {author.role} &middot; {author.affiliation} &middot; {author.location}
-    </p>
+    <h1 class="page-title">{author.name}</h1>
+    <p class="page-subtitle">{author.role}, {author.affiliation}</p>
   </header>
 
-  <section class="about-section" aria-labelledby="about-overview">
-    <h2 id="about-overview">Profile</h2>
-    {author.aboutParagraphs.map((paragraph) => <p>{paragraph}</p>)}
-  </section>
+  <p class="about-lead">{author.about}</p>
 
   <section class="about-section" aria-labelledby="about-focus">
-    <h2 id="about-focus">Research &amp; Engineering Focus</h2>
-    <ul class="about-focus-list">
-      {author.researchFocus.map((topic) => <li>{topic}</li>)}
+    <h2 id="about-focus">What I work on</h2>
+    <ul class="plain-list">
+      {author.focus.map((topic) => <li>{topic}</li>)}
     </ul>
   </section>
 
+  <section class="about-section" aria-labelledby="about-progress">
+    <h2 id="about-progress">In progress</h2>
+    <p>{author.inProgress}</p>
+  </section>
+
+  <section class="about-section" aria-labelledby="about-education">
+    <h2 id="about-education">Education</h2>
+    <ul class="plain-list">
+      {
+        author.education.map((item) => (
+          <li>
+            {item.degree}
+            <span class="plain-list-note">
+              {item.school}. {item.note}.
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="about-section" aria-labelledby="about-tools">
+    <h2 id="about-tools">Tools</h2>
+    <dl class="definition-grid">
+      {
+        author.tools.map((tool) => (
+          <div>
+            <dt>{tool.label}</dt>
+            <dd>{tool.items}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </section>
+
   <section class="about-section" aria-labelledby="about-contact">
-    <h2 id="about-contact">Contact &amp; Links</h2>
-    <dl class="about-meta-grid">
-      <dt>Affiliation</dt>
-      <dd>{author.affiliation}</dd>
-
-      <dt>Location</dt>
-      <dd>{author.location}</dd>
-
-      <dt>GitHub</dt>
-      <dd>
-        <a href={author.links.github} rel="noopener noreferrer" target="_blank">
-          {author.links.github}
-        </a>
-      </dd>
-
-      <dt>LinkedIn</dt>
-      <dd>
-        <a href={author.links.linkedin} rel="noopener noreferrer" target="_blank">
-          {author.links.linkedin}
-        </a>
-      </dd>
-
-      <dt>Email</dt>
-      <dd>
-        <a href={author.links.email}>{displayEmail}</a>
-      </dd>
-
-      <dt>Feed</dt>
-      <dd>
-        <a href={withBase("/rss.xml")}>RSS 2.0 Syndication</a>
-      </dd>
+    <h2 id="about-contact">Contact</h2>
+    <dl class="definition-grid">
+      <div>
+        <dt>Email</dt>
+        <dd><EmailLink email={author.email} /></dd>
+      </div>
+      <div>
+        <dt>GitHub</dt>
+        <dd><ExternalLink href={author.github}>{withoutProtocol(author.github)}</ExternalLink></dd>
+      </div>
+      <div>
+        <dt>LinkedIn</dt>
+        <dd><ExternalLink href={author.linkedin}>{withoutProtocol(author.linkedin)}</ExternalLink></dd>
+      </div>
     </dl>
   </section>
 </BaseLayout>

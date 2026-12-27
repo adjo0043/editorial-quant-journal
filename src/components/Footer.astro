@@ -1,26 +1,20 @@
 ---
 import { SITE_CONFIG } from "../config";
 import { withBase } from "../utils/articles";
+import EmailLink from "./EmailLink.astro";
+import ExternalLink from "./ExternalLink.astro";
 
-const currentYear = new Date().getUTCFullYear();
+const { author } = SITE_CONFIG;
 ---
 
 <footer class="site-footer">
   <div class="container site-footer-inner">
-    <div>
-      <span>{SITE_CONFIG.author.name}</span>
-      <span> &middot; </span>
-      <span class="tabular">{currentYear}</span>
-    </div>
+    <span>{author.name}, {new Date().getUTCFullYear()}</span>
     <div class="site-footer-links">
-      <a href={SITE_CONFIG.author.links.github} rel="noopener noreferrer" target="_blank">
-        GitHub
-      </a>
-      <a href={SITE_CONFIG.author.links.linkedin} rel="noopener noreferrer" target="_blank">
-        LinkedIn
-      </a>
-      <a href={SITE_CONFIG.author.links.email}>Email</a>
-      <a href={withBase("/rss.xml")}>RSS</a>
+      <ExternalLink href={author.github}>GitHub</ExternalLink>
+      <ExternalLink href={author.linkedin}>LinkedIn</ExternalLink>
+      <EmailLink email={author.email} label="Email" />
+      <a href={withBase("/rss")}>RSS</a>
     </div>
   </div>
 </footer>

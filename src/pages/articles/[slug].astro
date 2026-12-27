@@ -1,84 +1,116 @@
 ---
+import { render } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import ExternalLink from "../../components/ExternalLink.astro";
+import Figure from "../../components/Figure.astro";
 import TableOfContents from "../../components/TableOfContents.astro";
 import {
   formatEditorialDate,
   formatIsoDate,
-  getPublishedArticles,
+  getArticles,
   withBase,
-  type ArticleEntry,
+  type Article,
 } from "../../utils/articles";
-import type { ReadingTimeResult } from "../../utils/readingTime";
 
 export async function getStaticPaths() {
-  const articles = await getPublishedArticles();
-  return articles.map((article) => ({
-    params: { slug: article.slug },
-    props: {
-      article: article.entry,
-      readingTime: article.readingTime,
-    },
-  }));
+  const articles = await getArticles();
+  return articles.map((article) => ({ params: { slug: article.entry.id }, props: { article } }));
 }
 
-export interface Props {
-  article: ArticleEntry;
-  readingTime: ReadingTimeResult;
+interface Props {
+  article: Article;
 }
 
-const { article, readingTime } = Astro.props;
-const { Content, headings } = await article.render();
-const { title, subtitle, date, updatedDate, tags, summary, repoUrl, pdfUrl } =
-  article.data;
+const { entry, theme, readingTime } = Astro.props.article;
+const { title, subtitle, summary, date, updatedDate, tags, kind, coauthors, repoUrl, pdfUrl, status } =
+  entry.data;
+const { Content, headings } = await render(entry);
 
+const isProject = kind === "project";
 const tocHeadings = headings.filter(
-  (heading) =>
-    (heading.depth === 2 || heading.depth === 3) &&
-    heading.slug !== "footnote-label"
+  (heading) => (heading.depth === 2 || heading.depth === 3) && heading.slug !== "footnote-label",
 );
-const hasToc = tocHeadings.length > 0;
+const hasToc = tocHeadings.length > 1;
+const themeHref = withBase(`/?theme=${encodeURIComponent(entry.data.theme)}#work`);
 ---
 
 <BaseLayout title={title} description={summary}>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+
   <article>
     <header class="article-header">
-      <a class="article-back-top" href={withBase("/")}>&larr; All notes</a>
-      <h1 class="article-title">{title}</h1>
-      <p class="article-subtitle">{subtitle}</p>
+      <p class="article-kicker">
+        <a href={themeHref}>{theme}</a>
+        <span>{isProject ? "Project" : "Article"}</span>
+        {status === "draft" && <span class="draft-badge">Draft</span>}
+      </p>
+      <h1 class="page-title">{title}</h1>
+      {subtitle && <p class="page-subtitle">{subtitle}</p>}
 
-      <div class="article-meta">
-        <span>
-          Published{" "}
-          <time datetime={formatIsoDate(date)}>{formatEditorialDate(date)}</time>
-        </span>
+      <dl class="article-meta">
+        <div>
+          <dt>{isProject ? "Started" : "Published"}</dt>
+          <dd><time datetime={formatIsoDate(date)}>{formatEditorialDate(date)}</time></dd>
+        </div>
         {
           updatedDate && (
-            <>
-              <span class="article-meta-sep" aria-hidden="true">
-                /
-              </span>
-              <span>
-                Updated{" "}
-                <time datetime={formatIsoDate(updatedDate)}>
-                  {formatEditorialDate(updatedDate)}
-                </time>
-              </span>
-            </>
+            <div>
+              <dt>Updated</dt>
+              <dd>
+                <time datetime={formatIsoDate(updatedDate)}>{formatEditorialDate(updatedDate)}</time>
+              </dd>
+            </div>
           )
         }
-        <span class="article-meta-sep" aria-hidden="true">/</span>
-        <span>{readingTime.label}</span>
-      </div>
+        {
+          coauthors.length > 0 && (
+            <div>
+              <dt>With</dt>
+              <dd>{coauthors.join(", ")}</dd>
+            </div>
+          )
+        }
+        <div>
+          <dt>Reading time</dt>
+          <dd>{readingTime.minutes} min</dd>
+        </div>
+      </dl>
 
       {
+        (repoUrl || pdfUrl) && (
+          <div class="article-resources">
+            {repoUrl && (
+              <ExternalLink class="button" href={repoUrl}>
+                View the code
+              </ExternalLink>
+            )}
+            {pdfUrl && (
+              <ExternalLink class="button" href={pdfUrl}>
+                Read the PDF
+              </ExternalLink>
+            )}
+          </div>
+        )
+      }
+    </header>
+
+    <div class:list={["article-layout", { "has-toc": hasToc }]}>
+      <div class="article-body">
+        {hasToc && <TableOfContents headings={tocHeadings} variant="mobile" />}
+        <div class="prose" data-article-prose>
+          <Content components={{ Figure }} />
+        </div>
+      </div>
+      {hasToc && <TableOfContents headings={tocHeadings} variant="desktop" />}
+    </div>
+
+    <footer class="article-footer">
+      {
         tags.length > 0 && (
-          <ul class="tag-list" aria-label="Article tags">
+          <ul class="tag-list" aria-label="Tags">
             {tags.map((tag) => (
               <li>
-                <a
-                  class="tag-chip"
-                  href={withBase(`/?tag=${encodeURIComponent(tag)}`)}
-                >
+                <a class="tag" href={withBase(`/?tag=${encodeURIComponent(tag)}#work`)}>
                   {tag}
                 </a>
               </li>
@@ -86,173 +118,14 @@ const hasToc = tocHeadings.length > 0;
           </ul>
         )
       }
-
-      {
-        (repoUrl || pdfUrl) && (
-          <div class="article-resources">
-            {repoUrl && (
-              <a
-                class="article-resource-link"
-                href={repoUrl}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                Code Repository &nearr;
-              </a>
-            )}
-            {pdfUrl && (
-              <a
-                class="article-resource-link"
-                href={pdfUrl}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                PDF Preprint &nearr;
-              </a>
-            )}
-          </div>
-        )
-      }
-    </header>
-
-    <div class={hasToc ? "article-layout has-toc" : "article-layout"}>
-      <div class="article-body-column">
-        {hasToc && <TableOfContents headings={headings} variant="mobile" />}
-        <div class="prose" data-article-prose>
-          <Content />
-        </div>
-      </div>
-
-      {hasToc && <TableOfContents headings={headings} variant="desktop" />}
-    </div>
-
-    <footer class="article-footer">
-      <a href={withBase("/")}>&larr; Return to journal index</a>
+      <p class="article-footer-links">
+        <a href={withBase("/#work")}>All work</a>
+        <a href={themeHref}>More in {theme}</a>
+      </p>
     </footer>
   </article>
 
-  <script is:inline>
-    (function () {
-      const prose = document.querySelector("[data-article-prose]");
-      if (!prose) return;
-
-      // Enhance Shiki code blocks with language labels and copy buttons
-      const preBlocks = Array.from(prose.querySelectorAll("pre.astro-code"));
-      preBlocks.forEach(function (pre) {
-        if (pre.parentElement && pre.parentElement.classList.contains("code-block-wrapper")) {
-          return;
-        }
-
-        const wrapper = document.createElement("div");
-        wrapper.className = "code-block-wrapper";
-        pre.parentNode.insertBefore(wrapper, pre);
-        wrapper.appendChild(pre);
-
-        const language = pre.getAttribute("data-language");
-        if (language && language !== "plaintext" && language !== "text") {
-          const langLabel = document.createElement("span");
-          langLabel.className = "code-lang-label";
-          langLabel.textContent = language;
-          wrapper.appendChild(langLabel);
-        }
-
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "code-copy-button";
-        button.textContent = "Copy";
-        button.setAttribute("aria-label", "Copy code block to clipboard");
-
-        let resetTimer = null;
-
-        function setCopiedState() {
-          button.textContent = "Copied";
-          button.dataset.copied = "true";
-          if (resetTimer) window.clearTimeout(resetTimer);
-          resetTimer = window.setTimeout(function () {
-            button.textContent = "Copy";
-            delete button.dataset.copied;
-          }, 1800);
-        }
-
-        function fallbackCopy(text) {
-          const textarea = document.createElement("textarea");
-          textarea.value = text;
-          textarea.setAttribute("readonly", "");
-          textarea.style.position = "fixed";
-          textarea.style.opacity = "0";
-          document.body.appendChild(textarea);
-          textarea.select();
-          try {
-            const copyCommand = Reflect.get(document, "execCommand");
-            if (typeof copyCommand === "function" && copyCommand.call(document, "copy")) {
-              setCopiedState();
-            }
-          } catch (_) {
-            // Ignore fallback copy errors.
-          }
-          document.body.removeChild(textarea);
-        }
-
-        button.addEventListener("click", function () {
-          const codeEl = pre.querySelector("code");
-          const codeText = codeEl ? codeEl.textContent || "" : pre.textContent || "";
-
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard
-              .writeText(codeText)
-              .then(setCopiedState)
-              .catch(function () {
-                fallbackCopy(codeText);
-              });
-          } else {
-            fallbackCopy(codeText);
-          }
-        });
-
-        wrapper.appendChild(button);
-      });
-
-      // Highlight active heading in desktop TOC
-      const tocLinks = Array.from(document.querySelectorAll("[data-toc-link]"));
-      if (tocLinks.length > 0 && "IntersectionObserver" in window) {
-        const linkById = new Map();
-        const headingEls = [];
-
-        tocLinks.forEach(function (link) {
-          const href = link.getAttribute("href") || "";
-          if (href.startsWith("#")) {
-            const id = href.slice(1);
-            const heading = document.getElementById(id);
-            if (heading) {
-              linkById.set(id, link);
-              headingEls.push(heading);
-            }
-          }
-        });
-
-        if (headingEls.length > 0) {
-          const observer = new IntersectionObserver(
-            function (entries) {
-              entries.forEach(function (entry) {
-                if (entry.isIntersecting) {
-                  tocLinks.forEach(function (link) {
-                    link.classList.remove("is-active");
-                  });
-                  const activeLink = linkById.get(entry.target.id);
-                  if (activeLink) {
-                    activeLink.classList.add("is-active");
-                  }
-                }
-              });
-            },
-            { rootMargin: "0px 0px -75% 0px", threshold: 0 }
-          );
-
-          headingEls.forEach(function (heading) {
-            observer.observe(heading);
-          });
-        }
-      }
-    })();
+  <script>
+    import "../../scripts/article";
   </script>
 </BaseLayout>

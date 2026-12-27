@@ -1,0 +1,53 @@
+---
+title: "Life tables and mortality laws"
+subtitle: "From Belgian death counts to the price of a whole life insurance"
+summary: "Three classic mortality laws are fitted to Belgian data for men. The best one is then used to compute life expectancies and to price a whole life insurance."
+theme: "actuarial"
+tags: ["R", "Life tables", "Life insurance"]
+kind: "project"
+date: 2025-10-19
+updatedDate: 2026-12-25
+repoUrl: "https://github.com/adjo0043/Actuarial-Modeling-of-Human-Mortality"
+status: "published"
+---
+
+This project follows one path from start to finish. It begins with raw demographic data and ends with an insurance premium. The data are the deaths $D_x$ and exposures $E_x$ of Belgian men, from the Human Mortality Database.
+
+## From raw data to a life table
+
+The central death rate $m_x = D_x / E_x$ is computed for each age and year. For one chosen year, it is turned into a probability of death with the usual approximation
+
+$$
+q_x = \frac{m_x}{1 + \tfrac{1}{2} m_x}.
+$$
+
+Starting from $l_0 = 100\,000$ people, the number of survivors $l_x$ follows by recursion, and the deaths are $d_x = l_x q_x$.
+
+## Three mortality laws
+
+The force of mortality is approximated by $\mu_x \approx -\ln(1 - q_x)$. Three laws are fitted to it up to age 100, by minimising the sum of squared errors with `optim()`.
+
+| Law | Force of mortality | Parameters |
+| --- | --- | --- |
+| De Moivre | $\mu_x = 1 / (\omega - x)$ | $\omega$ |
+| Gompertz | $\mu_x = \alpha c^x$ | $\alpha, c$ |
+| Gompertz–Makeham | $\mu_x = A + \alpha c^x$ | $A, \alpha, c$ |
+
+Gompertz–Makeham has the lowest error and the best visual fit, so it is kept for the applications.
+
+## Pricing a whole life insurance
+
+Under Gompertz–Makeham, the survival probability has a closed form:
+
+$$
+{}_tp_x = \exp\left(-\int_0^t \mu_{x+s}\,ds\right)
+        = \exp\left(-A t - \frac{\alpha c^x}{\ln c}\left(c^t - 1\right)\right).
+$$
+
+Integrating it over $t$ gives the complete life expectancy, computed at ages 30 and 65. The net single premium of a whole life insurance of €100,000, issued at age 30 with a 2% interest rate, is
+
+$$
+\text{APV} = \sum_{k=0}^{\infty} 100\,000 \; v^{k+1} \; {}_{k|}q_{30}, \qquad v = \frac{1}{1.02}.
+$$
+
+The fitted parameters, the errors, the life expectancies and the premium are printed by the script in the repository.

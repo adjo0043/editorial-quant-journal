@@ -12,13 +12,16 @@ const WORDS_PER_MINUTE = 200;
  */
 export function calculateReadingTime(rawBody: string): ReadingTimeResult {
   if (!rawBody || !rawBody.trim()) {
-    return { minutes: 1, words: 0, label: "1 min read" };
+    return { minutes: 1, words: 0, label: "1\u00a0min\u00a0read" };
   }
 
   let text = rawBody;
 
   // Remove MDX import/export declarations
   text = text.replace(/^\s*(?:import|export)\s+.*$/gm, " ");
+
+  // Remove MDX comments
+  text = text.replace(/\{\/\*[\s\S]*?\*\/\}/g, " ");
 
   // Count display math blocks as ~12 word-equivalents each to reflect reading effort
   let mathWordEquivalent = 0;
@@ -59,6 +62,6 @@ export function calculateReadingTime(rawBody: string): ReadingTimeResult {
   return {
     minutes,
     words: totalWords,
-    label: `${minutes} min read`,
+    label: `${minutes}\u00a0min\u00a0read`,
   };
 }

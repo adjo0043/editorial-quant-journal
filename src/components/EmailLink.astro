@@ -1,0 +1,13 @@
+---
+/** Writes the address as HTML entities, which simple address harvesters do not decode. */
+interface Props {
+  email: string;
+  label?: string;
+}
+
+const { email, label = email } = Astro.props;
+const encode = (text: string) => Array.from(text, (char) => `&#${char.codePointAt(0)};`).join("");
+const link = `<a href="${encode(`mailto:${email}`)}">${encode(label)}</a>`;
+---
+
+<Fragment set:html={link} />

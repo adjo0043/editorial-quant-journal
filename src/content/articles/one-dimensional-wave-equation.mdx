@@ -1,0 +1,58 @@
+---
+title: "The one-dimensional wave equation"
+subtitle: "Method of lines and Runge–Kutta, checked against d'Alembert's solution"
+summary: "A MATLAB solver for the wave equation, with reflecting and absorbing boundaries. Its accuracy, energy conservation and stability are tested one by one."
+theme: "numerical"
+tags: ["MATLAB", "Differential equations", "Stability"]
+kind: "project"
+date: 2025-06-22
+updatedDate: 2026-06-09
+repoUrl: "https://github.com/adjo0043/Equation-Onde-1D"
+status: "published"
+---
+
+The project solves
+
+$$
+\frac{\partial^2 u}{\partial t^2} = \frac{\partial^2 u}{\partial x^2}, \qquad x \in [0, 1],
+$$
+
+for a pulse $u(x, 0) = \exp(-200(x - 0.5)^2)$ that starts at rest.
+
+## Method
+
+Space is discretised first, with step $h$ and second-order central differences:
+
+$$
+\ddot{u}_i = \frac{u_{i+1} - 2u_i + u_{i-1}}{h^2}.
+$$
+
+This turns the equation into a system of ordinary differential equations, which a fourth-order Runge–Kutta method integrates in time. The default run uses 100 interior points, a final time of 2 and a Courant number of 0.8.
+
+Two kinds of boundary are compared. With fixed ends, the wave reflects. With absorbing ends, it leaves the domain.
+
+## Three checks
+
+### Accuracy
+
+Before the wave reaches the ends, d'Alembert's formula gives the exact solution:
+
+$$
+u(x, t) = \tfrac{1}{2}\left(u_0(x - t) + u_0(x + t)\right).
+$$
+
+The error at $t = 0.4$ is measured on four grids, from 49 to 399 points, and compared with a slope of order $h^2$.
+
+### Energy
+
+With fixed ends, the energy of the exact solution is constant:
+
+$$
+H(t) = \int_0^1 \left(\frac{\partial u}{\partial t}\right)^2 + \left(\frac{\partial u}{\partial x}\right)^2 dx.
+$$
+
+The script plots its relative drift over the whole simulation.
+
+### Stability
+
+The same problem is solved with Courant numbers 0.5, 1, 1.05 and 1.5. Comparing the final solutions shows how far the time step can be increased.

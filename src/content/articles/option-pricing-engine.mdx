@@ -1,0 +1,37 @@
+---
+title: "An option pricing engine in C++"
+subtitle: "Black–Scholes, binomial trees and parallel Monte Carlo"
+summary: "A C++17 program that prices the same option with three methods, handles American exercise and computes the Greeks by finite differences."
+theme: "finance"
+tags: ["C++", "Monte Carlo", "Black–Scholes"]
+kind: "project"
+date: 2025-12-27
+repoUrl: "https://github.com/adjo0043/OptionEngine"
+status: "published"
+---
+
+The engine reads an option from a text file and prices it with three methods. Each method checks the others.
+
+## Three methods
+
+- **Black–Scholes–Merton** gives the exact price of a European option.
+- **A Cox–Ross–Rubinstein binomial tree** also handles American exercise.
+- **Monte Carlo** simulates the final price, in parallel.
+
+Delta, gamma, vega, theta and rho are computed by finite differences. The interest rate comes from a yield curve with linear interpolation.
+
+## One example
+
+The repository gives the output for a European call with $S = 110$, $K = 100$, $T = 1$, a volatility of 20% and a rate of 5%.
+
+| Method | Price | Setting |
+| --- | ---: | --- |
+| Black–Scholes | 17.66295 | closed formula |
+| Binomial tree | 17.66440 | 1,000 steps |
+| Monte Carlo | 17.65362 | 1,000,000 paths |
+
+The American price from the tree equals the European one. This is expected: without dividends, exercising a call early is never better than keeping it.
+
+## Speed
+
+Arrays are stored field by field, so the processor reads memory in order. The Monte Carlo loop uses the parallel algorithms of the C++ standard library. Each thread has its own random number generator, so threads never wait for each other. The Greeks use templates instead of virtual calls.

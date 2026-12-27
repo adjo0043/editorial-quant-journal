@@ -1,0 +1,56 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE_CONFIG } from "../config";
+import { formatEditorialDate, formatIsoDate, getArticles, withBase } from "../utils/articles";
+
+const LATEST = 5;
+
+const feedPath = withBase("/rss.xml");
+const feedUrl = new URL(feedPath, Astro.site).href;
+const latest = (await getArticles()).slice(0, LATEST);
+---
+
+<BaseLayout title="RSS feed" description={`Follow new work by ${SITE_CONFIG.author.name} in a feed reader.`}>
+  <header class="about-header">
+    <h1 class="page-title">RSS feed</h1>
+    <p class="page-subtitle">Follow new work as it is published</p>
+  </header>
+
+  <p class="about-lead">
+    Add the address below to a feed reader, such as Feedly or Thunderbird. The reader then shows each new
+    entry when it comes out.
+  </p>
+
+  <section class="about-section" aria-labelledby="feed-address">
+    <h2 id="feed-address">Feed address</h2>
+    <div>
+      <p class="feed-address">
+        <code data-feed-address>{feedUrl}</code>
+        <button type="button" class="button" data-feed-copy hidden>Copy</button>
+      </p>
+      <p class="feed-note">
+        This address is meant for apps. In a browser, <a href={feedPath}>the raw feed</a> shows up as code.
+      </p>
+    </div>
+  </section>
+
+  <section class="about-section" aria-labelledby="feed-latest">
+    <h2 id="feed-latest">Latest entries</h2>
+    <ul class="plain-list">
+      {
+        latest.map(({ entry, theme, lastDate }) => (
+          <li>
+            <a href={withBase(`/articles/${entry.id}`)}>{entry.data.title}</a>
+            <span class="plain-list-note">
+              {theme}, <time datetime={formatIsoDate(lastDate)}>{formatEditorialDate(lastDate)}</time>
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <script>
+    import "../scripts/feed";
+  </script>
+</BaseLayout>

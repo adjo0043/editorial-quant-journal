@@ -1,56 +1,50 @@
 ---
 import type { MarkdownHeading } from "astro";
 
-export interface Props {
+interface Props {
   headings: MarkdownHeading[];
-  variant?: "desktop" | "mobile" | "both";
+  variant: "desktop" | "mobile";
 }
 
-const { headings, variant = "both" } = Astro.props;
-
-const tocItems = headings.filter(
-  (heading) =>
-    (heading.depth === 2 || heading.depth === 3) &&
-    heading.slug !== "footnote-label"
-);
+const { headings, variant } = Astro.props;
 ---
 
 {
-  tocItems.length > 0 && (
-    <>
-      {(variant === "mobile" || variant === "both") && (
-        <details class="toc-mobile">
-          <summary>Contents</summary>
-          <nav aria-label="Table of contents">
-            <ol class="toc-list">
-              {tocItems.map((heading) => (
-                <li class={`toc-item toc-item--depth-${heading.depth}`}>
-                  <a class="toc-link" href={`#${heading.slug}`}>
-                    {heading.text}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        </details>
-      )}
-
-      {(variant === "desktop" || variant === "both") && (
-        <aside class="toc-desktop" aria-label="Table of contents">
-          <p class="toc-heading">Contents</p>
-          <nav>
-            <ol class="toc-list">
-              {tocItems.map((heading) => (
-                <li class={`toc-item toc-item--depth-${heading.depth}`}>
-                  <a class="toc-link" data-toc-link href={`#${heading.slug}`}>
-                    {heading.text}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        </aside>
-      )}
-    </>
+  variant === "mobile" ? (
+    <details class="toc-mobile" data-toc-mobile>
+      <summary>
+        <span class="toc-mobile-label">Contents</span>
+        <span class="toc-mobile-current" data-toc-current />
+      </summary>
+      <nav aria-label="Contents">
+        <ol class="toc-list">
+          {headings.map((heading) => (
+            <li class={`toc-item toc-item--depth-${heading.depth}`}>
+              <a class="toc-link" data-toc-link href={`#${heading.slug}`}>
+                {heading.text}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </details>
+  ) : (
+    <aside class="toc-desktop" data-toc-desktop>
+      <p class="eyebrow" id="toc-heading">
+        Contents
+      </p>
+      <nav class="toc-track" aria-labelledby="toc-heading">
+        <span class="toc-marker" data-toc-marker aria-hidden="true" />
+        <ol class="toc-list">
+          {headings.map((heading) => (
+            <li class={`toc-item toc-item--depth-${heading.depth}`}>
+              <a class="toc-link" data-toc-link href={`#${heading.slug}`}>
+                {heading.text}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </aside>
   )
 }

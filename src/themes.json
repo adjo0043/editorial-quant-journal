@@ -1,0 +1,7 @@
+[
+  { "id": "actuarial", "label": "Actuarial science" },
+  { "id": "finance", "label": "Quantitative finance" },
+  { "id": "numerical", "label": "Numerical methods" },
+  { "id": "modelling", "label": "Mathematical modelling" },
+  { "id": "statistics", "label": "Statistics" }
+]

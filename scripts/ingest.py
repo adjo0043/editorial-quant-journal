@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 import urllib.parse
 from pathlib import Path
 from typing import Any, Optional
@@ -188,6 +189,7 @@ class IngestMetadata:
     repo_url: Optional[str] = None
     pdf_url: Optional[str] = None
     status: str = "draft"
+    theme: Optional[str] = None
 
 
 @dataclasses.dataclass
@@ -219,6 +221,16 @@ def validate_slug(slug: str) -> str:
             f"Invalid slug {slug!r}. Use letters, digits, hyphens, and underscores only."
         )
     return cleaned
+
+
+def slug_from_filename(path: Path) -> str:
+    ascii_stem = unicodedata.normalize("NFKD", path.stem).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "-", ascii_stem.lower()).strip("-")
+
+
+def load_theme_ids() -> list[str]:
+    themes_path = default_project_root() / "src" / "themes.json"
+    return [theme["id"] for theme in json.loads(themes_path.read_text(encoding="utf-8"))]
 
 
 def validate_iso_date(date_str: str) -> str:
@@ -270,8 +282,6 @@ def render_frontmatter(meta: IngestMetadata) -> str:
         raise ValueError(f"Invalid status {meta.status!r}.")
     if not meta.title.strip():
         raise ValueError("Frontmatter title must be non-empty.")
-    if not meta.subtitle.strip():
-        raise ValueError("Frontmatter subtitle must be non-empty.")
     if not meta.summary.strip():
         raise ValueError("Frontmatter summary must be non-empty.")
     if not meta.tags or any(not t.strip() for t in meta.tags):
@@ -281,10 +291,12 @@ def render_frontmatter(meta: IngestMetadata) -> str:
     lines = [
         "---",
         f"title: {yaml_quote(meta.title)}",
-        f"subtitle: {yaml_quote(meta.subtitle)}",
+        *([f"subtitle: {yaml_quote(meta.subtitle)}"] if meta.subtitle.strip() else []),
         f"date: {meta.date}",
-        "tags:",
     ]
+    if meta.theme:
+        lines.append(f"theme: {yaml_quote(meta.theme)}")
+    lines.append("tags:")
     for tag in meta.tags:
         lines.append(f"  - {yaml_quote(tag)}")
     lines.append(f"summary: {yaml_quote(meta.summary)}")
@@ -868,6 +880,18 @@ def _resolve_notebook_figure_caption(
     return f"Figure {fig_index}"
 
 
+def _drop_latex(text: str) -> str:
+    """Summaries are shown as plain text: keep the sentences that need no LaTeX.
+
+    If every sentence needs it, only the formulas are removed.
+    """
+    text = collapse_whitespace(re.sub(r"\\begin\{(\w+\*?)\}.*?\\end\{\1\}", " ", text, flags=re.DOTALL))
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    plain = [s for s in sentences if "\\" not in s and not re.search(r"\$[^$]*[{}][^$]*\$", s)]
+    kept = " ".join(plain) or re.sub(r"\$[^$]*[\\{][^$]*\$|\\[A-Za-z]+", " ", text)
+    return collapse_whitespace(kept.replace("$", "").replace("\\", ""))
+
+
 def _markdown_to_plain_summary(markdown_text: str) -> str:
     text = markdown_text
     # Remove fenced code blocks
@@ -884,7 +908,7 @@ def _markdown_to_plain_summary(markdown_text: str) -> str:
         stripped = block.strip()
         if not stripped or stripped.startswith("#") or stripped.startswith("|") or stripped.startswith("<Figure"):
             continue
-        cleaned = re.sub(r"[*_`>#]", "", stripped)
+        cleaned = re.sub(r"[*_`>#]", "", _drop_latex(stripped))
         cleaned = collapse_whitespace(cleaned)
         if cleaned:
             paragraphs.append(cleaned)
@@ -1055,7 +1079,7 @@ def ingest_ipynb(
     final_subtitle = (
         subtitle
         or (nb_subtitle.strip() if nb_subtitle and nb_subtitle.strip() else None)
-        or f"Computational research note: {final_title}"
+        or ""
     )
     final_summary = (
         summary
@@ -1299,31 +1323,38 @@ def extract_tex_metadata_and_body(tex: str) -> tuple[dict[str, Any], str, str]:
     return meta, preamble, body
 
 
+IMAGE_EXTENSIONS = (".svg", ".png", ".jpg", ".jpeg", ".webp")
+
+
 def _resolve_tex_image_path(
     raw_image_path: str, tex_dir: Path, graphics_paths: list[str]
 ) -> Path:
+    """Find an image next to the report.
+
+    The file is copied into `public/`, so a report must not be able to name an
+    arbitrary file of this computer: only images inside the report's own folder
+    are accepted, after symbolic links are resolved.
+    """
     cleaned = raw_image_path.strip().strip('"').strip("'")
+    allowed_root = tex_dir.resolve()
     candidate_dirs = [tex_dir] + [tex_dir / gp for gp in graphics_paths]
-    extensions = ("", ".svg", ".png", ".jpg", ".jpeg", ".webp")
 
-    for base_dir in candidate_dirs:
-        base_candidate = base_dir / cleaned
-        for ext in extensions:
-            probe = base_candidate if not ext else base_candidate.with_suffix(ext)
-            if probe.is_file():
-                return probe.resolve()
-
-    # Fallback: check by basename inside tex_dir and graphics paths
-    basename = Path(cleaned).name
-    for base_dir in candidate_dirs:
-        base_candidate = base_dir / basename
-        for ext in extensions:
-            probe = base_candidate if not ext else base_candidate.with_suffix(ext)
-            if probe.is_file():
-                return probe.resolve()
+    for name in (cleaned, Path(cleaned).name):
+        for base_dir in candidate_dirs:
+            candidate = base_dir / name
+            probes = [candidate] + [candidate.with_suffix(ext) for ext in IMAGE_EXTENSIONS]
+            for probe in probes:
+                resolved = probe.resolve()
+                if (
+                    resolved.suffix.lower() in IMAGE_EXTENSIONS
+                    and resolved.is_relative_to(allowed_root)
+                    and resolved.is_file()
+                ):
+                    return resolved
 
     raise FileNotFoundError(
-        f"Referenced LaTeX image {raw_image_path!r} not found relative to {tex_dir}"
+        f"LaTeX image {raw_image_path!r} not found. Put it inside {tex_dir} "
+        f"as one of: {', '.join(IMAGE_EXTENSIONS)}."
     )
 
 
@@ -1470,6 +1501,8 @@ def _convert_tex_with_pandoc(
     )
     cmd = [
         pandoc_bin,
+        # Without this, \\input{...} could pull any local file into the article.
+        "--sandbox",
         "-f",
         "latex",
         "-t",
@@ -2073,10 +2106,10 @@ def ingest_tex(
     final_subtitle = (
         subtitle
         or inferred_subtitle
-        or f"Technical monograph: {final_title}"
+        or ""
     )
 
-    inferred_summary = tex_meta["abstract"]
+    inferred_summary = _drop_latex(tex_meta["abstract"] or "")
     if not inferred_summary:
         inferred_summary = _markdown_to_plain_summary(converted_md)
     final_summary = truncate_summary(
@@ -2128,6 +2161,8 @@ def ingest_file(
     pdf_url: Optional[str] = None,
     publish: bool = False,
     no_pandoc: bool = False,
+    theme: Optional[str] = None,
+    force: bool = False,
 ) -> IngestResult:
     resolved_input = Path(input_path).resolve()
     if not resolved_input.is_file():
@@ -2137,6 +2172,11 @@ def ingest_file(
     root = Path(project_root).resolve() if project_root else default_project_root()
     articles_dir = root / "src" / "content" / "articles"
     figures_dir = root / "public" / "figures" / valid_slug
+    mdx_path = articles_dir / f"{valid_slug}.mdx"
+    if mdx_path.exists() and not force:
+        raise FileExistsError(f"{mdx_path} already exists. Pass --force to replace it.")
+    if theme is not None and theme not in load_theme_ids():
+        raise ValueError(f"Unknown theme {theme!r}. Choose one of: {', '.join(load_theme_ids())}.")
 
     validated_repo = validate_url(repo_url, "--repo-url") if repo_url else None
     validated_pdf = validate_url(pdf_url, "--pdf-url") if pdf_url else None
@@ -2178,9 +2218,9 @@ def ingest_file(
             f"Unsupported input extension {suffix!r}. Expected '.ipynb' or '.tex'."
         )
 
+    meta.theme = theme
     mdx_content = assemble_mdx(meta, body, has_figures=bool(figures))
     articles_dir.mkdir(parents=True, exist_ok=True)
-    mdx_path = articles_dir / f"{valid_slug}.mdx"
     mdx_path.write_text(mdx_content, encoding="utf-8", newline="\n")
 
     return IngestResult(
@@ -2198,7 +2238,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         description="Convert Jupyter notebooks (.ipynb) and LaTeX reports (.tex) into Astro MDX articles.",
     )
     parser.add_argument("input_path", help="Path to the source .ipynb or .tex file.")
-    parser.add_argument("--slug", required=True, help="URL slug for the output MDX article.")
+    parser.add_argument(
+        "--theme", required=True, choices=load_theme_ids(), help="Theme id from src/themes.json."
+    )
+    parser.add_argument("--slug", default=None, help="URL slug (defaults to the file name).")
     parser.add_argument("--title", default=None, help="Override article title.")
     parser.add_argument("--subtitle", default=None, help="Override article subtitle.")
     parser.add_argument(
@@ -2214,6 +2257,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--publish",
         action="store_true",
         help='Emit status: "published" instead of default status: "draft".',
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="Replace an existing article with the same slug."
     )
     parser.add_argument(
         "--project-root",
@@ -2234,7 +2280,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     try:
         result = ingest_file(
             input_path=Path(args.input_path),
-            slug=args.slug,
+            slug=args.slug or slug_from_filename(Path(args.input_path)),
             project_root=Path(args.project_root) if args.project_root else None,
             title=args.title,
             subtitle=args.subtitle,
@@ -2245,6 +2291,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             pdf_url=args.pdf_url,
             publish=args.publish,
             no_pandoc=args.no_pandoc,
+            theme=args.theme,
+            force=args.force,
         )
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)

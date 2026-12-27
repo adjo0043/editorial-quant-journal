@@ -1,0 +1,51 @@
+---
+title: "An age-structured model of COVID-19 in Spain"
+subtitle: "Bayesian calibration of a compartmental model on 2020 surveillance data"
+summary: "A C++ model with 13 compartments and 4 age classes, calibrated on Spanish hospital, intensive care and death data from March to December 2020."
+theme: "modelling"
+tags: ["C++", "Python", "MCMC", "Bayesian inference"]
+kind: "project"
+date: 2025-06-05
+updatedDate: 2026-10-10
+repoUrl: "https://github.com/adjo0043/Mathematical-Modeling-Of-Infectious-Diseases-V1"
+status: "published"
+---
+
+The SEPAIHRD model describes how SARS-CoV-2 spread in Spain between 1 March and 31 December 2020. It is deterministic, written in C++ and calibrated on daily hospital admissions, intensive care admissions and deaths.
+
+## The model
+
+The population is split into four age classes: 0–30, 30–60, 60–80 and 80 and over. Each class has 13 compartments. They cover the stages of the disease, a two-stage track for fatal ward admissions, and two cumulative counters.
+
+People of age class $i$ are infected at rate
+
+$$
+\lambda_i(t) = \beta(t)\,\kappa(t)\,a_i \sum_j M_{ij}\,\frac{h_j}{N_j}\left(P_j + A_j + \theta I_j\right),
+$$
+
+where $M$ is the contact matrix, $a_i$ the relative susceptibility, $h_j$ the relative infectiousness, and $\theta$ the relative transmissibility of symptomatic people. The transmissibility $\beta$ and the effect of public measures $\kappa$ are piecewise constant.
+
+Only the product $\beta(t)\,\kappa(t)$ appears in the model. The breakpoints of the two functions are therefore interleaved, so that each value is determined by its own time interval, and $\kappa_1 = 1$ fixes the scale.
+
+## Splitting the ward at entry
+
+A single death rate in the ward would have to explain two facts at once: how many patients die, and how long they take to die. The model separates them. A patient enters the fatal track with probability $\pi_i$ on admission, and the delay is set by one rate $\delta$. With two stages of rate $2\delta$, the time from admission to death follows an Erlang distribution with mean $1/\delta$.
+
+## Calibration
+
+The model has 67 parameters to estimate.
+
+1. Particle swarm optimisation or hill climbing finds the mode.
+2. Metropolis–Hastings or NUTS then samples the posterior, on an unconstrained scale and with priors.
+
+The counts follow a negative binomial distribution whose variance is
+
+$$
+\operatorname{Var}(y) = \mu + \alpha_s\,\mu^p.
+$$
+
+The dispersion $\alpha_s$ differs between the three data series and the power $p$ is shared. All four are estimated, so the data decide how fast the dispersion grows instead of assuming $p = 2$.
+
+## Checking the result
+
+Posterior predictive checks compare the median and the 95% credible interval with the observed counts, both daily and cumulative. The analysis also covers the reproduction number $R_t$, seroprevalence and a comparison of scenarios. The figures are in the repository.

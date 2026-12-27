@@ -2,178 +2,93 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { SITE_CONFIG } from "../config";
 import {
+  countThemes,
+  formatEditorialDate,
   formatIsoDate,
   getAllTags,
-  getPublishedArticles,
+  getArticles,
   withBase,
 } from "../utils/articles";
 
-const articles = await getPublishedArticles();
+const { author } = SITE_CONFIG;
+const articles = await getArticles();
+const themes = countThemes(articles);
 const tags = getAllTags(articles);
-const totalCount = articles.length;
 ---
 
-<BaseLayout description={SITE_CONFIG.description}>
-  <section class="journal-intro" aria-labelledby="journal-heading">
-    <p class="journal-author-line">
-      {SITE_CONFIG.author.name} &mdash; {SITE_CONFIG.author.role}
-    </p>
-    <h1 id="journal-heading" class="journal-title">{SITE_CONFIG.title}</h1>
-    <div class="journal-bio">
-      {SITE_CONFIG.author.bioLines.map((line) => <p>{line}</p>)}
-    </div>
+<BaseLayout>
+  <section class="masthead" aria-labelledby="masthead-title">
+    <p class="masthead-author">{author.name}, {author.role} at {author.affiliation}</p>
+    <h1 id="masthead-title" class="masthead-title">{SITE_CONFIG.tagline}</h1>
+    <p class="masthead-intro">{author.intro}</p>
   </section>
 
-  <section class="filter-section" aria-labelledby="articles-heading">
-    <div class="filter-header">
-      <h2 id="articles-heading" class="section-label">Published Notes</h2>
-      <span class="filter-count" data-filter-count aria-live="polite">
-        {totalCount} {totalCount === 1 ? "entry" : "entries"}
-      </span>
+  <section id="work" class="work" aria-labelledby="work-heading" data-work>
+    <div class="work-header">
+      <h2 id="work-heading" class="work-title">Recent work</h2>
+      <p class="work-count" data-filter-count aria-live="polite">
+        {articles.length}
+        {articles.length === 1 ? "entry" : "entries"}
+      </p>
     </div>
 
-    {
-      tags.length > 0 && (
-        <div class="tag-filter-list" role="group" aria-label="Filter articles by tag">
-          <button
-            type="button"
-            class="tag-button"
-            data-tag-filter="all"
-            aria-pressed="true"
-          >
-            All
-          </button>
-          {tags.map((tag) => (
-            <button
-              type="button"
-              class="tag-button"
-              data-tag-filter={tag}
-              aria-pressed="false"
-            >
+    <div class="filters">
+      <div class="theme-tabs" role="group" aria-label="Filter by theme">
+        <button type="button" class="theme-tab" data-theme-filter="" aria-pressed="true">
+          All themes <span class="theme-tab-count">{articles.length}</span>
+        </button>
+        {
+          themes.map((theme) => (
+            <button type="button" class="theme-tab" data-theme-filter={theme.id} aria-pressed="false">
+              {theme.label} <span class="theme-tab-count">{theme.count}</span>
+            </button>
+          ))
+        }
+        <span class="theme-tab-marker" data-tab-marker aria-hidden="true"></span>
+      </div>
+
+      <div class="tag-filters" role="group" aria-label="Filter by tag">
+        {
+          tags.map((tag) => (
+            <button type="button" class="tag tag-button" data-tag-filter={tag} aria-pressed="false">
               {tag}
             </button>
-          ))}
-        </div>
-      )
-    }
+          ))
+        }
+      </div>
+    </div>
 
-    {
-      articles.length === 0 ? (
-        <p class="empty-state">No published articles yet.</p>
-      ) : (
-        <>
-          <ol class="article-list" data-article-list>
-            {articles.map(({ entry, slug, readingTime }) => (
-              <li
-                class="article-list-item"
-                data-article-item
-                data-tags={JSON.stringify(entry.data.tags)}
-              >
-                <div class="article-item-meta">
-                  <time datetime={formatIsoDate(entry.data.date)}>
-                    {formatIsoDate(entry.data.date)}
-                  </time>
-                  <span aria-hidden="true">&middot;</span>
-                  <span>{readingTime.label}</span>
-                </div>
-                <h3 class="article-item-title">
-                  <a href={withBase(`/articles/${slug}`)}>{entry.data.title}</a>
-                </h3>
-                <p class="article-item-summary">{entry.data.summary}</p>
-                {entry.data.tags.length > 0 && (
-                  <ul class="tag-list" aria-label="Article tags">
-                    {entry.data.tags.map((tag) => (
-                      <li class="tag-chip">{tag}</li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ol>
-          <p class="empty-state" data-filter-empty hidden>
-            No published notes match the selected tag.
-          </p>
-        </>
-      )
-    }
+    <ol class="ledger" data-ledger>
+      {
+        articles.map(({ entry, theme, lastDate, readingTime }) => (
+          <li
+            class="ledger-item"
+            data-item
+            data-theme-id={entry.data.theme}
+            data-tags={JSON.stringify(entry.data.tags)}
+          >
+            <div class="ledger-meta">
+              <span class="ledger-theme">{theme}</span>
+              <time datetime={formatIsoDate(lastDate)}>{formatEditorialDate(lastDate)}</time>
+              {entry.data.status === "draft" && <span class="draft-badge">Draft</span>}
+            </div>
+            <div class="ledger-body">
+              <h3 class="ledger-title">
+                <a href={withBase(`/articles/${entry.id}`)}>{entry.data.title}</a>
+              </h3>
+              <p class="ledger-summary">{entry.data.summary}</p>
+              <p class="ledger-details">
+                {[...entry.data.tags, readingTime.label].join(" · ")}
+              </p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+    {articles.length === 0 && <p class="empty-state">Nothing published yet.</p>}
   </section>
 
-  <script is:inline>
-    (function () {
-      const buttons = Array.from(document.querySelectorAll("[data-tag-filter]"));
-      const items = Array.from(document.querySelectorAll("[data-article-item]"));
-      const countEl = document.querySelector("[data-filter-count]");
-      const emptyEl = document.querySelector("[data-filter-empty]");
-
-      if (buttons.length === 0 || items.length === 0) return;
-
-      const total = items.length;
-
-      function applyFilter(selectedTag) {
-        let visibleCount = 0;
-
-        buttons.forEach(function (btn) {
-          const isActive = btn.dataset.tagFilter === selectedTag;
-          btn.setAttribute("aria-pressed", String(isActive));
-        });
-
-        items.forEach(function (item) {
-          let itemTags = [];
-          try {
-            itemTags = JSON.parse(item.dataset.tags || "[]");
-          } catch (_) {
-            itemTags = [];
-          }
-          const matches =
-            selectedTag === "all" || itemTags.indexOf(selectedTag) !== -1;
-          item.hidden = !matches;
-          if (matches) visibleCount += 1;
-        });
-
-        if (countEl) {
-          if (selectedTag === "all") {
-            countEl.textContent = total + (total === 1 ? " entry" : " entries");
-          } else {
-            countEl.textContent =
-              visibleCount + " of " + total + (total === 1 ? " entry" : " entries");
-          }
-        }
-
-        if (emptyEl) {
-          emptyEl.hidden = visibleCount > 0;
-        }
-      }
-
-      buttons.forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          const tag = btn.dataset.tagFilter || "all";
-          applyFilter(tag);
-
-          if (window.history && window.history.replaceState) {
-            const url = new URL(window.location.href);
-            if (tag === "all") {
-              url.searchParams.delete("tag");
-            } else {
-              url.searchParams.set("tag", tag);
-            }
-            window.history.replaceState(null, "", url.toString());
-          }
-        });
-      });
-
-      const params = new URLSearchParams(window.location.search);
-      const initialTag = params.get("tag");
-      if (initialTag) {
-        const matchingButton = buttons.find(function (btn) {
-          return (
-            btn.dataset.tagFilter &&
-            btn.dataset.tagFilter.toLowerCase() === initialTag.toLowerCase()
-          );
-        });
-        if (matchingButton && matchingButton.dataset.tagFilter) {
-          applyFilter(matchingButton.dataset.tagFilter);
-        }
-      }
-    })();
+  <script>
+    import "../scripts/filter";
   </script>
 </BaseLayout>

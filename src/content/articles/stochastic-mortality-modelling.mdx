@@ -1,0 +1,45 @@
+---
+title: "Stochastic mortality modelling"
+subtitle: "A Lee–Carter model on Dutch data, from the fit to a solvency capital requirement"
+summary: "A Poisson Lee–Carter model written from scratch in R. Its projections are used to price life annuities and to compute a simplified Solvency II capital requirement."
+theme: "actuarial"
+tags: ["R", "Lee–Carter", "Life insurance", "Solvency II", "Bootstrap"]
+kind: "project"
+date: 2026-02-12
+updatedDate: 2026-08-03
+repoUrl: "https://github.com/adjo0043/StochasticMortalityModelling"
+status: "published"
+---
+
+This pair project was done for the life insurance course ACTUF502. It uses the Dutch tables of the Human Mortality Database. No actuarial package is used: the model, the pricing and the capital calculation are all written in the repository.
+
+## The model
+
+The number of deaths at age $x$ in year $t$ follows a Poisson distribution, and the death rate has the Lee–Carter form:
+
+$$
+D_{x,t} \sim \mathrm{Poisson}\left(E_{x,t}\,\mu_{x,t}\right), \qquad
+\ln \mu_{x,t} = \alpha_x + \beta_x\,\kappa_t.
+$$
+
+Here $\alpha_x$ is the average profile by age, $\kappa_t$ the general level of mortality, and $\beta_x$ the sensitivity of each age to that level. A singular value decomposition gives starting values, then a Newton–Raphson algorithm maximises the likelihood. Men and women are fitted separately, on ages 0 to 94 and years 1970 to 2019.
+
+## Closing the table
+
+Data are scarce at very high ages. The Denuit–Goderniaux method extends the table up to age 120. The Lee–Carter rates are used alone up to age 85, the Denuit–Goderniaux rates from age 94, and the two are blended in between.
+
+## Projection and uncertainty
+
+The index $\kappa_t$ is projected as a random walk with drift:
+
+$$
+\kappa_{t+1} = \kappa_t + \delta + \varepsilon_{t+1}.
+$$
+
+The uncertainty of the parameters is measured by bootstrap, with 5,000 replications for each sex. Each replication draws new death counts and fits the model again.
+
+## Pricing and solvency
+
+The projected mortality of a cohort aged 65 is used to price a whole life annuity and a temporary annuity. The last part computes a simplified solvency capital requirement (SCR) for a portfolio of each product.
+
+Both portfolios are simulated with the same deaths. This reduces the Monte Carlo noise of the comparison and leaves the distribution of each SCR unchanged.

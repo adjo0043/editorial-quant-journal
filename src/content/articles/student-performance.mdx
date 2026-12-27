@@ -1,0 +1,35 @@
+---
+title: "What predicts a final mathematics grade?"
+subtitle: "Linear and logistic regression on 395 students"
+summary: "Regression models for the final grade of 395 students. Earlier grades carry most of the predictive power; without them, the model explains about a fifth of the variance."
+theme: "statistics"
+tags: ["R", "Regression", "Model selection"]
+kind: "project"
+date: 2026-05-05
+updatedDate: 2026-05-17
+repoUrl: "https://github.com/adjo0043/student"
+status: "published"
+---
+
+The data come from the Student Performance set of the UC Irvine Machine Learning Repository. They describe 395 students with 33 variables: grades, family, school and habits. The goal is to explain the final mathematics grade $G_3$, from 0 to 20, and then the chance of passing with at least 10.
+
+## Method
+
+The final grade is modelled by linear regression, with and without the two earlier grades $G_1$ and $G_2$. Success is modelled by logistic regression. Variables are chosen with the Akaike criterion (AIC), using `MASS::stepAIC` in its backward, forward and stepwise versions.
+
+## Results
+
+| Linear model | Parameters | Adjusted R² | AIC |
+| --- | ---: | ---: | ---: |
+| With $G_1$ and $G_2$ | 10 | 0.8344 | 1624.88 |
+| Without $G_1$ | 8 | 0.8305 | 1632.13 |
+| Without $G_2$ | 14 | 0.6800 | 1888.99 |
+| Without $G_1$ and $G_2$ | 17 | 0.2087 | 2249.52 |
+
+The second grade $G_2$ carries most of the information. Removing $G_1$ changes little, while removing $G_2$ costs a lot. Family, school and habits alone explain about a fifth of the variance.
+
+The selected logistic model classifies 385 of the 395 students correctly with a threshold of 0.5. This is measured on the data used to fit the model, so it says little about new students.
+
+## Limits
+
+The residuals need care in two places: the students whose final grade is 0, and the assumption of normality. The diagnostics are in the repository, with all tables and figures.
