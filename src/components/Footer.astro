@@ -1,0 +1,26 @@
+---
+import { SITE_CONFIG } from "../config";
+import { withBase } from "../utils/articles";
+
+const currentYear = new Date().getUTCFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <div>
+      <span>{SITE_CONFIG.author.name}</span>
+      <span> &middot; </span>
+      <span class="tabular">{currentYear}</span>
+    </div>
+    <div class="site-footer-links">
+      <a href={SITE_CONFIG.author.links.github} rel="noopener noreferrer" target="_blank">
+        GitHub
+      </a>
+      <a href={SITE_CONFIG.author.links.linkedin} rel="noopener noreferrer" target="_blank">
+        LinkedIn
+      </a>
+      <a href={SITE_CONFIG.author.links.email}>Email</a>
+      <a href={withBase("/rss.xml")}>RSS</a>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,36 @@
+---
+import { SITE_CONFIG } from "../config";
+import { withBase } from "../utils/articles";
+import ThemeToggle from "./ThemeToggle.astro";
+
+function normalizePathname(pathname: string): string {
+  if (!pathname || pathname === "/") return "/";
+  return pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
+const currentPath = normalizePathname(Astro.url.pathname);
+---
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="site-brand" href={withBase("/")}>
+      {SITE_CONFIG.title}
+    </a>
+    <div class="site-header-controls">
+      <nav class="site-nav" aria-label="Primary navigation">
+        {
+          SITE_CONFIG.nav.map((item) => {
+            const href = withBase(item.href);
+            const isCurrent = normalizePathname(href) === currentPath;
+            return (
+              <a href={href} aria-current={isCurrent ? "page" : undefined}>
+                {item.label}
+              </a>
+            );
+          })
+        }
+      </nav>
+      <ThemeToggle />
+    </div>
+  </div>
+</header>

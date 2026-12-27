@@ -1,0 +1,56 @@
+---
+import type { MarkdownHeading } from "astro";
+
+export interface Props {
+  headings: MarkdownHeading[];
+  variant?: "desktop" | "mobile" | "both";
+}
+
+const { headings, variant = "both" } = Astro.props;
+
+const tocItems = headings.filter(
+  (heading) =>
+    (heading.depth === 2 || heading.depth === 3) &&
+    heading.slug !== "footnote-label"
+);
+---
+
+{
+  tocItems.length > 0 && (
+    <>
+      {(variant === "mobile" || variant === "both") && (
+        <details class="toc-mobile">
+          <summary>Contents</summary>
+          <nav aria-label="Table of contents">
+            <ol class="toc-list">
+              {tocItems.map((heading) => (
+                <li class={`toc-item toc-item--depth-${heading.depth}`}>
+                  <a class="toc-link" href={`#${heading.slug}`}>
+                    {heading.text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </details>
+      )}
+
+      {(variant === "desktop" || variant === "both") && (
+        <aside class="toc-desktop" aria-label="Table of contents">
+          <p class="toc-heading">Contents</p>
+          <nav>
+            <ol class="toc-list">
+              {tocItems.map((heading) => (
+                <li class={`toc-item toc-item--depth-${heading.depth}`}>
+                  <a class="toc-link" data-toc-link href={`#${heading.slug}`}>
+                    {heading.text}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
+      )}
+    </>
+  )
+}

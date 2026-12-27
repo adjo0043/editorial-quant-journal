@@ -1,0 +1,65 @@
+---
+---
+
+<button
+  type="button"
+  class="theme-toggle"
+  data-theme-toggle
+  aria-label="Toggle color theme"
+  aria-pressed="false"
+>
+  <svg
+    class="theme-toggle-icon icon-moon"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.4"
+    aria-hidden="true"
+  >
+    <path d="M13.2 9.9A5.5 5.5 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z" />
+  </svg>
+  <svg
+    class="theme-toggle-icon icon-sun"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.4"
+    aria-hidden="true"
+  >
+    <circle cx="8" cy="8" r="3" />
+    <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" />
+  </svg>
+  <span class="label-dark">Dark</span>
+  <span class="label-light">Light</span>
+</button>
+
+<script is:inline>
+  (function () {
+    const button = document.querySelector("[data-theme-toggle]");
+    if (!button) return;
+
+    function syncButtonState() {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      button.setAttribute("aria-pressed", String(isDark));
+      button.setAttribute(
+        "aria-label",
+        isDark ? "Switch to light theme" : "Switch to dark theme"
+      );
+    }
+
+    syncButtonState();
+
+    button.addEventListener("click", function () {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      const nextTheme = isDark ? "light" : "dark";
+      document.documentElement.dataset.theme = nextTheme;
+      document.documentElement.style.colorScheme = nextTheme;
+      try {
+        localStorage.setItem("theme", nextTheme);
+      } catch (_) {
+        // Ignore storage errors in restricted browsing contexts.
+      }
+      syncButtonState();
+    });
+  })();
+</script>

@@ -1,0 +1,86 @@
+---
+title: "Sample Technical Report"
+subtitle: "Technical report by Elena Vance"
+date: 2026-02-14
+tags:
+  - "numerical-methods"
+  - "latex"
+summary: "We quantify the strong terminal discretization error of the Euler-Maruyama and Milstein numerical schemes applied to one-dimensional geometric Brownian motion over a unit horizon. Using coupled Brownian increments across dyadic time..."
+status: "published"
+---
+
+import Figure from "../../components/Figure.astro";
+
+## Problem Formulation
+
+Consider a filtered probability space $(\Omega, \mathcal{F}, \{\mathcal{F}_t\}_{t \ge 0}, \mathbb{P})$ supporting a standard scalar Wiener process $W_t$. Geometric Brownian motion satisfies the linear multiplicative-noise stochastic differential equation
+
+$$
+dS_t = \mu S_t \, dt + \sigma S_t \, dW_t, \qquad S_0 = s_0 > 0,
+$$
+
+with constant drift $\mu \in \mathbb{R}$ and volatility $\sigma > 0$. By Ito's lemma applied to $\ln S_t$, the exact strong solution at maturity $T > 0$ is available in closed form:
+
+$$
+S_T = S_0 \exp\!\left( \left(\mu - \frac{1}{2}\sigma^2\right) T + \sigma W_T \right).
+$$
+
+Because $S_T$ can be evaluated along the exact same underlying Brownian path used by any discrete time-stepping scheme, geometric Brownian motion serves as a canonical diagnostic benchmark for measuring pathwise strong convergence error
+
+$$
+\varepsilon_{\mathrm{strong}}(\Delta t) = \left( \mathbb{E}\!\left[ \left| X_T^{(N)} - S_T \right|^2 \right] \right)^{1/2},
+$$
+
+where $\Delta t = T / N$ is the uniform step size on the partition $t_n = n \Delta t$ for $n = 0, 1, \dots, N$.
+
+## Discretization Schemes and Error Expansion
+
+Let $\Delta W_n = W_{t_{n+1}} - W_{t_n} \sim \mathcal{N}(0, \Delta t)$ denote the independent Brownian increments on the uniform grid. Expanding the integral form of the dynamics via the Ito--Taylor expansion yields successively higher-order strong approximations.
+
+### Euler--Maruyama Scheme
+
+Truncating the Ito--Taylor expansion after the single stochastic integral $I_{(1)} = \Delta W_n$ produces the explicit Euler--Maruyama recursion:
+
+$$
+X_{n+1}^{\mathrm{EM}} = X_n^{\mathrm{EM}} + \mu X_n^{\mathrm{EM}} \Delta t + \sigma X_n^{\mathrm{EM}} \Delta W_n.
+$$
+
+The omitted double stochastic integral $I_{(1,1)} = \frac{1}{2}\left((\Delta W_n)^2 - \Delta t\right)$ has second moment $\mathbb{E}[I_{(1,1)}^2] = \frac{1}{2}(\Delta t)^2$, which accumulates over $N = T/\Delta t$ steps to yield a global strong convergence order of $O(\Delta t^{1/2})$.
+
+### Milstein Scheme
+
+Retaining the iterated Ito integral term $\sigma(X_n) \sigma'(X_n) I_{(1,1)}$ eliminates the leading $O(\Delta t^{1/2})$ local error and yields the Milstein recursion. For geometric Brownian motion, $\sigma(x) = \sigma x$ and $\sigma'(x) = \sigma$, giving the explicit derivation:
+
+$$
+\begin{aligned}
+  X_{n+1}^{\mathrm{Mil}} &= X_n^{\mathrm{Mil}} + \mu X_n^{\mathrm{Mil}} \Delta t + \sigma X_n^{\mathrm{Mil}} \Delta W_n + \frac{1}{2}\sigma^2 X_n^{\mathrm{Mil}} \left( (\Delta W_n)^2 - \Delta t \right) \\
+  &= X_n^{\mathrm{Mil}} \left[ 1 + \left(\mu - \frac{1}{2}\sigma^2\right) \Delta t + \sigma \Delta W_n + \frac{1}{2}\sigma^2 (\Delta W_n)^2 \right] \\
+  &= X_n^{\mathrm{Mil}} \exp\!\left( \left(\mu - \frac{1}{2}\sigma^2\right)\Delta t + \sigma \Delta W_n \right) + O\!\left( (\Delta t)^{3/2} \right).
+\end{aligned}
+$$
+
+Because the local truncation error is now $O((\Delta t)^{3/2})$ in mean square with zero conditional mean, global strong error scales as $\varepsilon_{\mathrm{strong}}^{\mathrm{Mil}}(\Delta t) = O(\Delta t)$.
+
+## Empirical Convergence Benchmark
+
+We simulate $M = 20000$ independent fine Brownian paths on the base grid $N_{\max} = 512$ ($\Delta t_{\min} = 2^{-9}$) with parameters $S_0 = 1.0$, $\mu = 0.05$, $\sigma = 0.40$, and $T = 1.0$. Coarser grids are constructed by summing consecutive fine increments so that all discretization levels share identical underlying Wiener realizations.
+
+| Step Size $\Delta t$ | Steps $N$ | Euler--Maruyama RMSE | Milstein RMSE | EM / Milstein Ratio |
+|:---|---:|---:|---:|---:|
+| $2^{-3} = 0.12500$ | 8 | 0.05180 | 0.01140 | 4.54 |
+| $2^{-4} = 0.06250$ | 16 | 0.03620 | 0.00568 | 6.37 |
+| $2^{-5} = 0.03125$ | 32 | 0.02540 | 0.00282 | 9.01 |
+| $2^{-6} = 0.01563$ | 64 | 0.01790 | 0.00141 | 12.70 |
+| $2^{-7} = 0.00781$ | 128 | 0.01260 | 0.00070 | 17.90 |
+| $2^{-8} = 0.00391$ | 256 | 0.00891 | 0.00035 | 25.38 |
+| $2^{-9} = 0.00195$ | 512 | 0.00630 | 0.00018 | 35.80 |
+
+*Table: Strong terminal RMSE across dyadic step sizes over $M = 20000$ coupled Brownian paths.*
+
+As shown in the log-log scaling diagnostic below, ordinary least-squares regression of $\log \varepsilon_{\mathrm{strong}}$ against $\log \Delta t$ yields empirical slopes $\hat{p}_{\mathrm{EM}} = 0.506$ and $\hat{p}_{\mathrm{Mil}} = 1.001$.
+
+<Figure src="/figures/ingested-sample-report/convergence_plot.svg" caption="Log-log strong terminal RMSE versus step size dt for Euler-Maruyama and Milstein discretizations of geometric Brownian motion across M = 20,000 coupled Brownian paths." />
+
+## Discussion
+
+For scalar diffusions with smooth multiplicative volatility, adding the Milstein correction term costs only one extra floating-point multiplication per step while reducing strong terminal error by more than an order of magnitude at $N = 64$ and by a factor of $35.8$ at $N = 512$. In multi-dimensional non-commutative systems, however, the iterated Levy area integrals cannot be expressed solely in terms of Brownian increments, which motivates either weak-order Richardson extrapolation or specialized Levy-area samplers.
